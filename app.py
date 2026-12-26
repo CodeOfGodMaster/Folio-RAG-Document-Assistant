@@ -10,11 +10,13 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from search import BASE, Library
+from local_ai import LocalAI
 
 
 @asynccontextmanager
 async def lifespan(app):
-    app.state.library = Library(os.getenv("FOLIO_DATA", BASE / ".folio"))
+    ai = LocalAI() if os.getenv("FOLIO_AI") == "1" else None
+    app.state.library = Library(os.getenv("FOLIO_DATA", BASE / ".folio"), ai=ai)
     yield
     app.state.library.db.close()
 
@@ -52,6 +54,7 @@ def home():
 @app.get("/api/library")
 def library():
     return {
+        "local_ai": app.state.library.ai is not None,
         "cloud": bool(os.getenv("OPENAI_API_KEY")),
         "documents": [
             {
@@ -97,6 +100,8 @@ class Question(BaseModel):
     question: str = Field(min_length=1, max_length=500)
     scope: str | None = None
     generate: bool = False
+    hybrid: bool = True
+    local_answer: bool = False
 
 
 def synthesize(question, hits):
@@ -151,7 +156,14 @@ def synthesize(question, hits):
 def ask(q: Question):
     if not q.question.strip():
         raise HTTPException(400, "Enter a question.")
-    hits = app.state.library.find(q.question, q.scope)
+    if q.local_answer and q.generate:
+        raise HTTPException(400, "Select one answer provider.")
+    lib = app.state.library
+    if q.local_answer and lib.ai is None:
+        raise HTTPException(
+            400, "Start Folio with bash start.sh --ai for local answers."
+        )
+    hits = lib.find(q.question, q.scope, q.hybrid)
     missing = {
         "mode": "insufficient",
         "answer": "I couldn’t find enough evidence in the selected documents.",
@@ -159,6 +171,10 @@ def ask(q: Question):
     }
     if not hits:
         return missing
+    if q.local_answer:
+        answer = lib.ai.answer(q.question, hits[0]["quote"])
+        if answer:
+            return {"mode": "local", "answer": answer, "sources": hits}
     if q.generate:
         if not os.getenv("OPENAI_API_KEY"):
             raise HTTPException(400, "No server API key. Choose local search.")

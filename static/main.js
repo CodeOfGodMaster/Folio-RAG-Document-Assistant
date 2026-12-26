@@ -56,7 +56,8 @@ function btn(text, fn, cls) {
 let docs = [],
   scope = null,
   cloud = false,
-  generate = false,
+  hasAI = false,
+  provider = null,
   recent = [],
   serial = 0,
   current = "";
@@ -96,47 +97,82 @@ $("help").onclick = () =>
     ),
     el(
       "p",
-      "Local search ranks passages by keyword overlap and returns a direct excerpt. Open a source to check the highlighted passage. Try specific terms from the document.",
+      "Click the mode selector to choose keyword search, hybrid search or short AI answers. Open a source to check the highlighted passage. Try specific terms from the document.",
     ),
     el(
       "p",
       "The three Northwind policies are fictional examples. Uploads are saved as extracted text on this computer until removed. Use only trusted files up to 5 MB and 80 pages. Scanned images need OCR first.",
     ),
   );
+function updateMode() {
+  const names = {
+    keywords: "Keyword search",
+    hybrid: "Hybrid search",
+    local: "Local AI",
+    openai: "OpenAI",
+  };
+  const notes = {
+    keywords: "Local keyword search keeps your documents on this computer.",
+    hybrid: "MiniLM and keyword search run on this computer.",
+    local: "MiniLM and FLAN-T5 run locally. Check answers against the source.",
+    openai: "AI mode sends questions and selected passages to OpenAI.",
+  };
+  $("mode").replaceChildren(el("i"), names[provider], icon("chevron", 14));
+  $("foot").replaceChildren(icon("shield"), notes[provider]);
+}
 $("mode").onclick = () => {
-  const toggle = btn(
-    generate ? "Switch to local search" : "Enable AI answers",
-    () => {
-      generate = !generate;
-      $("mode").replaceChildren(
-        el("i"),
-        generate ? "AI answers" : "Local search",
-      );
-      $("foot").replaceChildren(
-        icon("shield"),
-        generate
-          ? "AI mode sends questions and selected passages to OpenAI."
-          : "Local search keeps your documents on this computer.",
-      );
-      $("dialog").close();
-      reset();
-    },
-    "primary",
-  );
-  toggle.disabled = !cloud;
+  function option(key, title, description, enabled = true) {
+    const b = btn(
+      "",
+      () => {
+        provider = key;
+        const draft = $("question").value;
+        $("dialog").close();
+        reset();
+        updateMode();
+        $("question").value = draft;
+        $("question").focus();
+      },
+      "option",
+    );
+    b.disabled = !enabled;
+    b.setAttribute("aria-pressed", String(provider === key));
+    b.append(el("b", title), el("span", description));
+    return b;
+  }
+  const hint = "Start with bash start.sh --ai to enable this mode.";
   modal(
-    "Answer mode",
-    el(
-      "p",
-      "Local search returns the closest matching passage directly from your files.",
+    "Choose an answer mode",
+    el("p", "Your selection applies to the next question."),
+    option(
+      "local",
+      "Local AI",
+      hasAI
+        ? "MiniLM finds passages by meaning. FLAN-T5 suggests a short answer, with the full excerpt for context."
+        : hint,
+      hasAI,
     ),
-    el(
-      "p",
+    option(
+      "hybrid",
+      "Hybrid search",
+      hasAI
+        ? "Combine semantic and keyword matches. Read the exact passage without generating an answer."
+        : hint,
+      hasAI,
+    ),
+    option(
+      "keywords",
+      "Keyword search",
+      "Find matching terms in your documents and return the closest passage.",
+    ),
+    option(
+      "openai",
+      "OpenAI",
       cloud
-        ? "AI answers send your question and up to three retrieved passages to OpenAI for summarization. API usage may incur charges. Check that you have permission to share this content."
-        : "Optional AI summaries require the server owner to set OPENAI_API_KEY and restart Folio. ChatGPT Plus does not include API usage.",
+        ? "Send each question and up to three passages to OpenAI. API charges may apply. Choose only for material you can share."
+        : "Optional. Requires a server API key and separate API billing.",
+      cloud,
     ),
-    toggle,
   );
 };
 async function read(id, index = 0, quote = "") {
@@ -211,6 +247,7 @@ async function read(id, index = 0, quote = "") {
 }
 function reset() {
   serial++;
+  $("progress").hidden = true;
   $("answer").hidden = true;
   $("send").disabled = false;
   $("question").value = "";
@@ -267,6 +304,10 @@ async function refresh() {
   const data = await api("library");
   docs = data.documents;
   cloud = data.cloud;
+  hasAI = data.local_ai;
+  if (!provider) provider = hasAI ? "local" : "keywords";
+  $("dinner").hidden = !hasAI;
+  updateMode();
   library();
 }
 $("upload").onclick = () => $("file").click();
@@ -309,12 +350,19 @@ async function ask(q, sample = false) {
   const id = ++serial;
   error();
   $("send").disabled = true;
+  $("progress").hidden = false;
   $("answer").hidden = true;
   try {
     const res = await api("ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: q, scope, generate }),
+      body: JSON.stringify({
+        question: q,
+        scope,
+        generate: provider === "openai",
+        hybrid: provider !== "keywords",
+        local_answer: provider === "local",
+      }),
     });
     if (id !== serial) return;
     if (!sample) {
@@ -330,9 +378,24 @@ async function ask(q, sample = false) {
     $("type").textContent = {
       extract: "Source excerpt",
       generated: "AI summary",
+      local: "Local AI · FLAN-T5",
       insufficient: "No strong match",
     }[res.mode];
     $("result").textContent = res.answer;
+    const context = $("context");
+    context.hidden = !["local", "generated"].includes(res.mode);
+    context.textContent = "";
+    if (!context.hidden) {
+      const quote = res.sources[0].quote;
+      const pos = quote.indexOf(res.answer);
+      if (pos < 0) context.textContent = quote;
+      else
+        context.append(
+          quote.slice(0, pos),
+          el("mark", res.answer),
+          quote.slice(pos + res.answer.length),
+        );
+    }
     $("copy").hidden = !res.sources.length;
     $("evidence").hidden = !res.sources.length;
     $("sources").replaceChildren();
@@ -355,7 +418,10 @@ async function ask(q, sample = false) {
   } catch (e) {
     if (id === serial) error(e.message);
   } finally {
-    if (id === serial) $("send").disabled = false;
+    if (id === serial) {
+      $("send").disabled = false;
+      $("progress").hidden = true;
+    }
   }
 }
 $("copy").onclick = async () => {

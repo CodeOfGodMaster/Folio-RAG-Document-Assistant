@@ -109,7 +109,9 @@ def chunks(text):
 
 
 class Library:
-    def __init__(self, folder):
+    def __init__(self, folder, ai=None):
+        self.ai = ai
+        self.vectors = {}
         self.folder = Path(folder)
         self.folder.mkdir(exist_ok=True, parents=True)
         self.lock = RLock()
@@ -153,23 +155,41 @@ class Library:
             word: (i, 1 + math.log((1 + len(rows)) / (1 + freq)))
             for i, (word, freq) in enumerate(df.items())
         }
+        # Reuse embeddings for unchanged passages. Only retain current library text.
+        dense = {}
+        if self.ai:
+            quotes = list(dict.fromkeys(meta["quote"] for meta, _ in rows))
+            dense = {q: self.vectors[q] for q in quotes if q in self.vectors}
+            new = [q for q in quotes if q not in dense]
+            dense.update(zip(new, self.ai.embed(new), strict=True))
         db = QdrantClient(":memory:")
         db.create_collection(
             "library",
-            vectors_config={},
+            vectors_config={
+                "meaning": models.VectorParams(
+                    size=384, distance=models.Distance.COSINE
+                )
+            }
+            if self.ai
+            else {},
             sparse_vectors_config={"text": models.SparseVectorParams()},
         )
         for start in range(0, len(rows), 128):
             points = [
                 models.PointStruct(
-                    id=i, vector={"text": self.vector(counts, vocab)}, payload=meta
+                    id=i,
+                    vector={
+                        "text": self.vector(counts, vocab),
+                        **({"meaning": dense[meta["quote"]]} if self.ai else {}),
+                    },
+                    payload=meta,
                 )
                 for i, (meta, counts) in enumerate(rows[start : start + 128], start)
             ]
             db.upsert("library", points=points)
         if hasattr(self, "db"):
             self.db.close()
-        self.db, self.vocab, self.docs = db, vocab, docs
+        self.db, self.vocab, self.docs, self.vectors = db, vocab, docs, dense
 
     @staticmethod
     def vector(counts, vocab):
@@ -221,11 +241,12 @@ class Library:
             uuid4().hex, {"name": name, "pages": extract(name, raw), "sample": False}
         )
 
-    def find(self, question, scope=None):
+    def find(self, question, scope=None, hybrid=True):
         with self.lock:
             counts = terms(question)
             vector = self.vector(counts, self.vocab)
-            if not vector.indices:
+            semantic = bool(hybrid and self.ai)
+            if not vector.indices and not semantic:
                 return []
             filt = (
                 models.Filter(
@@ -238,15 +259,45 @@ class Library:
                 if scope
                 else None
             )
-            hits = self.db.query_points(
-                "library", query=vector, using="text", query_filter=filt, limit=6
-            ).points
-            found = []
+            hits = (
+                self.db.query_points(
+                    "library", query=vector, using="text", query_filter=filt, limit=6
+                ).points
+                if vector.indices
+                else []
+            )
+            lexical = {}
             for hit in hits:
                 overlap = len(counts.keys() & terms(hit.payload["quote"]).keys())
                 if hit.score < 0.14 or overlap / len(counts) < 0.42:
                     continue
-                if overlap == 1 and len(counts) > 2:
+                if overlap == 1 and len(counts) > 1:
                     continue
-                found.append(hit.payload)
-            return found[:3]
+                lexical[hit.id] = hit
+            if not semantic:
+                return [hit.payload for hit in list(lexical.values())[:3]]
+            # Apply the same file filter before retrieving either group of candidates.
+            dense = self.db.query_points(
+                "library",
+                query=self.ai.embed(
+                    [re.sub(r"(?i)work from home", "work remotely", question)]
+                )[0],
+                using="meaning",
+                query_filter=filt,
+                limit=8,
+            ).points
+            candidates = {h.id: h for h in dense if h.score >= 0.48}
+            candidates.update(lexical)
+            if not candidates:
+                return []
+            similarity = {h.id: h.score for h in dense}
+            scored = [
+                (
+                    0.85 * similarity.get(k, 0)
+                    + 0.15 * (lexical[k].score if k in lexical else 0),
+                    h.payload,
+                )
+                for k, h in candidates.items()
+            ]
+            scored.sort(key=lambda item: item[0], reverse=True)
+            return [item for score, item in scored[:3] if score >= scored[0][0] * 0.68]

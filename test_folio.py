@@ -29,7 +29,7 @@ class Tests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.enterContext(
-            patch.dict(os.environ, FOLIO_DATA=tmp.name, OPENAI_API_KEY="")
+            patch.dict(os.environ, FOLIO_DATA=tmp.name, OPENAI_API_KEY="", FOLIO_AI="0")
         )
         self.client = self.enterContext(TestClient(app))
 
@@ -128,3 +128,67 @@ class Tests(unittest.TestCase):
             headers={"Origin": "https://example.org"},
         )
         self.assertEqual(res.status_code, 403)
+
+
+PARAPHRASES = [
+    ("How early should I buy plane tickets?", "travel", 1, "14 days"),
+    ("How much can I spend on dinner while traveling?", "travel", 2, "$75"),
+    ("How much can I spend on a room overnight?", "travel", 2, "$220"),
+    ("How soon should I flag a missing computer?", "security", 2, "15 minutes"),
+    ("How much time off do I get each year?", "employee", 1, "20 days"),
+    ("When do I have to file my travel costs?", "travel", 3, "30 calendar days"),
+    ("How much is a taxi ride?", None, None, None),
+    ("What is the maternity leave policy?", None, None, None),
+]
+
+
+@unittest.skipUnless(
+    os.getenv("FOLIO_AI") == "1", "Start with --ai once, then set FOLIO_AI=1"
+)
+class LocalModelTests(unittest.TestCase):
+    def test_real_models(self):
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.dict(os.environ, FOLIO_DATA=folder, OPENAI_API_KEY=""))
+        client = self.enterContext(TestClient(app))
+
+        def ask(q, **options):
+            result = client.post("/api/ask", json={"question": q, **options})
+            self.assertEqual(result.status_code, 200)
+            return result.json()
+
+        self.assertTrue(client.get("/api/library").json()["local_ai"])
+        with patch(
+            "app.httpx.post", side_effect=AssertionError("cloud request in local mode")
+        ):
+            for q, doc, page, phrase in CASES + PARAPHRASES:
+                with self.subTest(q=q):
+                    result = ask(q, local_answer=True)
+                    if not doc:
+                        self.assertEqual(result["mode"], "insufficient")
+                        continue
+                    source = result["sources"][0]
+                    self.assertEqual((source["id"], source["page"]), (doc, page))
+                    self.assertIn(phrase, source["quote"])
+                    self.assertIn(result["answer"], source["quote"])
+            q = PARAPHRASES[1][0]
+            self.assertEqual(ask(q, hybrid=False)["mode"], "insufficient")
+            self.assertEqual(ask(q, scope="security")["mode"], "insufficient")
+            self.assertEqual(ask(q)["mode"], "extract")
+            self.assertEqual(ask(q, local_answer=True)["mode"], "local")
+            r = client.post(
+                "/api/documents",
+                files={
+                    "file": (
+                        "lab.txt",
+                        b"Lab opening.\fThe telescope is reserved for the astronomy club every Sunday.",
+                    )
+                },
+            )
+            docid = r.json()["id"]
+            self.assertIn(
+                "astronomy", ask("Who reserved the telescope?", scope=docid)["answer"]
+            )
+            self.assertEqual(client.delete("/api/documents/" + docid).status_code, 200)
+            self.assertEqual(
+                ask("Who reserved the telescope?", scope=docid)["mode"], "insufficient"
+            )

@@ -86,7 +86,15 @@
           ><button data-prompt="When should I report a lost laptop?">
             Lost laptop
           </button>
+          <button
+            hidden
+            id="dinner"
+            data-prompt="How much can I spend on dinner while traveling?"
+          >
+            Dinner on a trip
+          </button>
         </div>
+        <div id="progress" hidden role="status">Checking your documents…</div>
         <div id="error" role="alert" hidden></div>
         <section class="answer" id="answer" aria-live="polite" hidden>
           <div class="row">
@@ -99,6 +107,7 @@
             <div>
               <b id="type"></b>
               <p id="result"></p>
+              <blockquote id="context" hidden></blockquote>
             </div>
           </div>
           <div id="evidence">
