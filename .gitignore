@@ -1,0 +1,8 @@
+.venv/
+.folio/
+__pycache__/
+*.pyc
+.env
+.env.*
+.DS_Store
+.ruff_cache/

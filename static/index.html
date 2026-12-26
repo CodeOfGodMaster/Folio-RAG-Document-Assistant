@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Folio · Document assistant</title>
+    <link href="/static/main.css" rel="stylesheet" />
+    <script defer src="/static/main.js"></script>
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <svg width="33" height="34" viewBox="0 0 34 34" fill="none">
+          <path d="M2 7 22 2l10 6-20 5z" fill="#81abff" />
+          <path d="M2 15 22 10l10 6-20 5z" fill="#4775fa" />
+          <path d="M2 23 22 18l10 6-20 6z" fill="#2048d8" /></svg
+        >Folio<button
+          class="mobile"
+          id="close"
+          aria-label="Close library"
+          data-icon="x"
+        ></button>
+      </div>
+      <div class="sidescroll">
+        <button class="upload" id="upload" data-icon="plus">
+          Add document
+        </button>
+        <input type="file" accept=".pdf,.txt,.md" hidden id="file" />
+        <h3>Library</h3>
+        <div id="files"></div>
+        <div id="past" hidden>
+          <h3>Recent questions</h3>
+          <div id="recent"></div>
+        </div>
+      </div>
+      <div class="profile">
+        <b>AL</b>
+        <div>Akshay Ladha<small>Personal workspace</small></div>
+      </div>
+    </aside>
+    <div id="shade"></div>
+    <main>
+      <header>
+        <button
+          class="mobile"
+          id="burger"
+          aria-label="Open library"
+          data-icon="menu"
+        ></button>
+        <span data-icon="book" class="crumb">Workspace</span
+        ><span class="slash">/</span><b>Ask Folio</b>
+        <button id="mode"><i></i>Local search</button
+        ><button id="help" data-icon="help" aria-label="Help"></button>
+      </header>
+      <div class="inner">
+        <section class="hero">
+          <svg
+            viewBox="0 0 680 250"
+            preserveAspectRatio="none"
+            id="wave"
+            aria-hidden="true"
+          ></svg>
+          <div class="eyebrow" data-icon="spark">Document assistant</div>
+          <h1>Ask your library</h1>
+          <p id="sub">Find answers with page references from your documents.</p>
+          <form id="search">
+            <span data-icon="search"></span
+            ><input
+              id="question"
+              maxlength="500"
+              placeholder="Ask a question…"
+              aria-label="Question"
+              required
+              autocomplete="off"
+            /><button id="send" data-icon="arrow" aria-label="Ask question">
+              Ask
+            </button>
+          </form>
+        </section>
+        <div class="prompts">
+          <span>Try</span
+          ><button data-prompt="What is the daily meal allowance?">
+            Meal allowance</button
+          ><button data-prompt="How many days can I work remotely?">
+            Remote work</button
+          ><button data-prompt="When should I report a lost laptop?">
+            Lost laptop
+          </button>
+        </div>
+        <div id="error" role="alert" hidden></div>
+        <section class="answer" id="answer" aria-live="polite" hidden>
+          <div class="row">
+            <span id="kind" class="kicker">Example question</span
+            ><button id="copy" data-icon="copy">Copy answer</button>
+          </div>
+          <h2 id="asked"></h2>
+          <div class="reply">
+            <span class="spark" data-icon="spark"></span>
+            <div>
+              <b id="type"></b>
+              <p id="result"></p>
+            </div>
+          </div>
+          <div id="evidence">
+            <div class="kicker">Sources</div>
+            <div id="sources"></div>
+          </div>
+        </section>
+        <div class="foot" id="foot" data-icon="shield">
+          Local search keeps your documents on this computer.
+        </div>
+      </div>
+    </main>
+    <dialog id="dialog">
+      <div class="row">
+        <h2 id="title"></h2>
+        <button aria-label="Close" id="dismiss" data-icon="x"></button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+  </body>
+</html>
