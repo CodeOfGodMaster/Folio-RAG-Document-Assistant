@@ -115,4 +115,4 @@ Folio is a **single-user portfolio demo** with no authentication or user isolati
 
 Limits are 20 uploaded files, 5 MB, 80 pages and 200,000 characters per file, plus 3,000 passages and 80,000 unique terms across the library. For multi-user use, add authentication, access controls, isolated file processing, quotas and a retention policy before deployment.
 
-Built for [Akshay Ladha’s AI/ML portfolio](https://www.linkedin.com/in/akshayladha/).
+[LinkedIn Profile](https://www.linkedin.com/in/akshayladha/)
