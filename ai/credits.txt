@@ -1,0 +1,21 @@
+Folio | Akshay Ladha
+Browser edition based on https://github.com/CodeOfGodMaster/Folio-RAG-Document-Assistant at 026b4d0.
+Search runs in your browser on three fictional policy handbooks.
+Page text and passage vectors were exported from Folio's local Qdrant index.
+Suggested questions include precalculated MiniLM vectors. Matching runs on demand.
+
+Model and runtime credits
+
+MiniLM sentence encoder and tokenizer (Apache License 2.0, see apache.txt)
+https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+Original model files from revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41.
+
+Optional FLAN-T5 small by Google, ONNX conversion by Xenova (Apache License 2.0).
+https://huggingface.co/Xenova/flan-t5-small
+Downloaded from Hugging Face only when AI answers are requested. This contacts the model host to download files without sending the question or passage.
+
+ONNX Runtime Web 1.22.0 by Microsoft (MIT, see ort-license.txt)
+https://github.com/microsoft/onnxruntime
+
+Hugging Face Tokenizers.js 0.3.0 (Apache License 2.0, see tokenizer-license.txt)
+https://github.com/huggingface/tokenizers.js
