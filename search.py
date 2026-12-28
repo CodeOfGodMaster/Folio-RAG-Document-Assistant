@@ -109,14 +109,20 @@ def chunks(text):
 
 
 class Library:
-    def __init__(self, folder, ai=None):
+    def __init__(self, folder, ai=None, samples=None):
         self.ai = ai
         self.vectors = {}
         self.folder = Path(folder)
         self.folder.mkdir(exist_ok=True, parents=True)
         self.lock = RLock()
         self.docs = {}
-        for path in sorted((BASE / "samples").glob("*.pdf")):
+        sample_dir = BASE / "samples"
+        files = (
+            (sample_dir / name for name in samples)
+            if samples is not None
+            else sample_dir.glob("*.pdf")
+        )
+        for path in sorted(files):
             self.docs[path.stem.split()[0].lower()] = {
                 "name": path.name,
                 "pages": extract(path.name, path.read_bytes(), True),

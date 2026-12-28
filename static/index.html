@@ -22,10 +22,11 @@
         ></button>
       </div>
       <div class="sidescroll">
-        <button class="upload" id="upload" data-icon="plus">
+        <button class="upload" hidden id="upload" data-icon="plus">
           Add document
         </button>
         <input type="file" accept=".pdf,.txt,.md" hidden id="file" />
+        <div id="demo-tag" hidden>Sample library</div>
         <h3>Library</h3>
         <div id="files"></div>
         <div id="past" hidden>
@@ -35,7 +36,7 @@
       </div>
       <div class="profile">
         <b>AL</b>
-        <div>Akshay Ladha<small>Personal workspace</small></div>
+        <div>Akshay Ladha<small id="workspace">Workspace</small></div>
       </div>
     </aside>
     <div id="shade"></div>

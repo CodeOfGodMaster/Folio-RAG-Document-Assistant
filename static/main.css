@@ -636,3 +636,22 @@ mark {
     padding: 4px 9px;
   }
 }
+#demo-tag {
+  padding: 11px 14px;
+  border: 1px solid #ccdcff;
+  border-radius: 10px;
+  background: #eef4ff;
+  color: #1949be;
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#demo-tag::before {
+  content: "";
+  height: 8px;
+  width: 8px;
+  background: #356af4;
+  border-radius: 50%;
+}

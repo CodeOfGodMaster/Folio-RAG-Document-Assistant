@@ -56,6 +56,7 @@ function btn(text, fn, cls) {
 let docs = [],
   scope = null,
   cloud = false,
+  demo = false,
   hasAI = false,
   provider = null,
   recent = [],
@@ -93,7 +94,9 @@ $("help").onclick = () =>
     "Using Folio",
     el(
       "p",
-      "Choose a sample question or add a text-based PDF, TXT or Markdown file. Select a title to search it alone. Use the arrow beside it to browse its pages.",
+      demo
+        ? "Pick a question or search the three sample handbooks. Click a source to verify the answer on its page."
+        : "Choose a sample question or add a text-based PDF, TXT or Markdown file. Select a title to search it alone. Use the arrow beside it to browse its pages.",
     ),
     el(
       "p",
@@ -101,7 +104,9 @@ $("help").onclick = () =>
     ),
     el(
       "p",
-      "The three Northwind policies are fictional examples. Uploads are saved as extracted text on this computer until removed. Use only trusted files up to 5 MB and 80 pages. Scanned images need OCR first.",
+      demo
+        ? "This demo uses fictional policies. Uploads and external AI requests are disabled. Only enter sample questions."
+        : "The three Northwind policies are fictional examples. Uploads are saved as extracted text on this computer until removed. Use only trusted files up to 5 MB and 80 pages. Scanned images need OCR first.",
     ),
   );
 function updateMode() {
@@ -117,8 +122,17 @@ function updateMode() {
     local: "MiniLM and FLAN-T5 run locally. Check answers against the source.",
     openai: "AI mode sends questions and selected passages to OpenAI.",
   };
-  $("mode").replaceChildren(el("i"), names[provider], icon("chevron", 14));
-  $("foot").replaceChildren(icon("shield"), notes[provider]);
+  $("mode").replaceChildren(
+    el("i"),
+    demo && provider === "local" ? "AI answers" : names[provider],
+    icon("chevron", 14),
+  );
+  $("foot").replaceChildren(
+    icon("shield"),
+    demo
+      ? "Fictional policies · Sample questions only · No external AI requests"
+      : notes[provider],
+  );
 }
 $("mode").onclick = () => {
   function option(key, title, description, enabled = true) {
@@ -165,14 +179,18 @@ $("mode").onclick = () => {
       "Keyword search",
       "Find matching terms in your documents and return the closest passage.",
     ),
-    option(
-      "openai",
-      "OpenAI",
-      cloud
-        ? "Send each question and up to three passages to OpenAI. API charges may apply. Choose only for material you can share."
-        : "Optional. Requires a server API key and separate API billing.",
-      cloud,
-    ),
+    ...(demo
+      ? []
+      : [
+          option(
+            "openai",
+            "OpenAI",
+            cloud
+              ? "Send each question and up to three passages to OpenAI. API charges may apply. Choose only for material you can share."
+              : "Optional. Requires a server API key and separate API billing.",
+            cloud,
+          ),
+        ]),
   );
 };
 async function read(id, index = 0, quote = "") {
@@ -303,6 +321,11 @@ function library() {
 async function refresh() {
   const data = await api("library");
   docs = data.documents;
+  demo = Boolean(data.demo);
+  $("upload").hidden = demo;
+  $("demo-tag").hidden = !demo;
+  $("workspace").textContent = demo ? "Portfolio demo" : "Personal workspace";
+  if (demo) $("question").placeholder = "Ask about a policy…";
   cloud = data.cloud;
   hasAI = data.local_ai;
   if (!provider) provider = hasAI ? "local" : "keywords";

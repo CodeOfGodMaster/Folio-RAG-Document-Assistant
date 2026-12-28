@@ -2,11 +2,13 @@
 
 Ask a question about a policy, then open the page that supports the answer. Folio combines MiniLM semantic search and keyword matching in an embedded Qdrant vector database. A small FLAN-T5 model can pull a short answer from the strongest passage. Both models run on your CPU. FastAPI serves the browser interface and API. You can optionally enable an OpenAI model to summarize the retrieved evidence.
 
+**[Watch the 32-second demo](docs/folio-demo.mp4)** · [Run the sample library with Docker](DEPLOYMENT.md)
+
 ![Folio showing the answer to a travel policy question and its page reference](docs/workspace.png)
 
 [Highlighted source](docs/evidence.png) · [Mobile view](docs/mobile.png) · [Retrieval code](search.py) · [Test cases](test_folio.py)
 
-## Start on macOS
+## Start the personal app on macOS
 
 Install **Python 3.12** from [Python.org](https://www.python.org/downloads/macos/) or with `brew install python@3.12`. Open Terminal in the extracted project folder and run the following command.
 

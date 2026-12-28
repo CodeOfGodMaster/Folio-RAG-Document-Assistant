@@ -1,0 +1,14 @@
+**
+!requirements.txt
+!ai-requirements.txt
+!local_ai.py
+!search.py
+!demo.py
+!static/
+!static/index.html
+!static/main.css
+!static/main.js
+!samples/
+!samples/Employee Handbook.pdf
+!samples/Security Playbook.pdf
+!samples/Travel and Expenses.pdf
